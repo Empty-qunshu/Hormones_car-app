@@ -65,6 +65,7 @@ struct Home {
   @State controlLogs: ControlLogItem[] = [];
   @State selectedFeedbackId: string = '';
   @State showProfileEditor: boolean = false;
+  @State isSavingProfile: boolean = false;
   @State profileNickName: string = '';
   @State profilePhone: string = '';
   @State profileBirthDate: string = '';
@@ -1379,6 +1380,7 @@ struct Home {
       .width('100%');
     }
     .width('88%')
+    .enabled(!this.isSavingProfile)
     .padding(16)
     .backgroundColor(Color.White)
     .borderRadius(8)
@@ -1472,13 +1474,19 @@ struct Home {
   }
 
   private openProfileEditor(): void {
+    if (this.isSavingProfile) {
+      return;
+    }
     this.profileNickName = this.nickName.length > 0 ? this.nickName : this.userName;
     this.profilePhone = this.phonenumber;
     this.profileBirthDate = this.birthDate;
     this.showProfileEditor = true;
   }
 
-  private saveProfile(): void {
+  private async saveProfile(): Promise<void> {
+    if (this.isSavingProfile) {
+      return;
+    }
     const nextNickName = this.profileNickName.trim();
     const nextPhone = this.profilePhone.trim();
     const nextBirthDate = this.profileBirthDate.trim();
@@ -1488,18 +1496,22 @@ struct Home {
       return;
     }
 
-    preferences.getPreferences(getContext(this), USER_STORE_NAME).then(pref => {
+    this.isSavingProfile = true;
+    try {
+      const pref: preferences.Preferences = await preferences.getPreferences(getContext(this), USER_STORE_NAME);
       pref.putSync(PreferenceKeys.NICK_NAME, nextNickName);
       pref.putSync(PreferenceKeys.PHONE_NUMBER, nextPhone);
       pref.putSync(PreferenceKeys.BIRTH_DATE, nextBirthDate);
-      pref.flushSync();
+      await pref.flush();
       this.nickName = nextNickName;
       this.phonenumber = nextPhone;
       this.birthDate = nextBirthDate;
       this.showProfileEditor = false;
-    }).catch(() => {
+    } catch (error) {
       this.showToast('保存资料失败，请稍后重试');
-    });
+    } finally {
+      this.isSavingProfile = false;
+    }
   }
 
   private openDeleteDialog(targetType: string, id: string, title: string): void {

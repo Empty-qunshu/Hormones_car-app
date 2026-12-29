@@ -100,7 +100,13 @@ struct Index {
       this.pref?.putSync(PreferenceKeys.NICK_NAME, userInfo.user?.nickName ?? '');
       this.pref?.putSync(PreferenceKeys.PHONE_NUMBER, userInfo.user?.phonenumber ?? '');
       this.pref?.putSync(PreferenceKeys.BIRTH_DATE, userInfo.user?.birthDate ?? '');
-      this.pref?.flushSync();
+      if (this.pref) {
+        await this.pref.flush();
+        // 等待写入期间，用户可能已退出或清除本地账号。
+        if (!this.pref.getSync(PreferenceKeys.IS_LOGIN, false)) {
+          return;
+        }
+      }
 
       this.showToast(result.msg ?? '登录成功');
       router.replaceUrl({
